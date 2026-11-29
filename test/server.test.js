@@ -132,3 +132,69 @@ test('four socket clients create, join, start and play a synchronized game', asy
     await close();
   }
 });
+
+test('room preview endpoint reports seats and hides private seat data', async () => {
+  let nextId = 0;
+  const { close, server } = createServer({
+    codeGenerator: () => 'PREV01',
+    idGenerator: () => `preview-${(nextId += 1)}`,
+    rng: () => 0.99,
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const url = `http://127.0.0.1:${port}`;
+  const clients = [];
+  try {
+    const host = await connectClient(url);
+    clients.push(host);
+    const created = await emitAck(host, 'room:create', { name: 'Red' });
+    assert.equal(created.ok, true);
+
+    const previewResponse = await fetch(`${url}/api/rooms/prev01`);
+    assert.equal(previewResponse.status, 200);
+    const preview = await previewResponse.json();
+    assert.equal(preview.code, 'PREV01');
+    assert.equal(preview.status, 'lobby');
+    assert.equal(preview.maxPlayers, 4);
+    assert.equal(preview.seatsAvailable, 3);
+    assert.equal(preview.canStart, false);
+    assert.equal(preview.players.length, 1);
+    assert.equal(preview.players[0].name, 'Red');
+    assert.equal(preview.players[0].color, 'red');
+    assert.equal(preview.players[0].connected, true);
+    assert.equal(preview.players[0].isHost, true);
+    assert.equal('id' in preview.players[0], false);
+    assert.equal('token' in preview.players[0], false);
+    assert.equal('socketId' in preview.players[0], false);
+    assert.equal('game' in preview, false);
+    assert.equal('hostId' in preview, false);
+
+    const missing = await fetch(`${url}/api/rooms/nope99`);
+    assert.equal(missing.status, 404);
+    assert.deepEqual(await missing.json(), { error: 'Room not found' });
+
+    const green = await connectClient(url);
+    const yellow = await connectClient(url);
+    const blue = await connectClient(url);
+    clients.push(green, yellow, blue);
+    const joins = await Promise.all([
+      emitAck(green, 'room:join', { code: 'PREV01', name: 'Green' }),
+      emitAck(yellow, 'room:join', { code: 'PREV01', name: 'Yellow' }),
+      emitAck(blue, 'room:join', { code: 'PREV01', name: 'Blue' }),
+    ]);
+    assert.deepEqual(joins.map((join) => join.ok), [true, true, true]);
+
+    const full = await (await fetch(`${url}/api/rooms/PREV01`)).json();
+    assert.equal(full.seatsAvailable, 0);
+    assert.equal(full.canStart, true);
+    assert.equal(full.players.length, 4);
+    assert.deepEqual(
+      full.players.map((player) => player.color),
+      ['red', 'green', 'yellow', 'blue'],
+    );
+  } finally {
+    clients.forEach((client) => client.close());
+    server.closeAllConnections?.();
+    await close();
+  }
+});

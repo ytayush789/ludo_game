@@ -335,6 +335,10 @@ button:active:not(:disabled) {
   gap: 0.6rem;
 }
 
+.check-room {
+  margin-top: 0.6rem;
+}
+
 .code-input {
   font-size: 1.02rem;
   font-weight: 700;

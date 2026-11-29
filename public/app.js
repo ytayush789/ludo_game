@@ -52,6 +52,8 @@ const elements = {
   winnerText: document.getElementById('winner-text'),
   board: document.getElementById('board'),
   code: document.getElementById('code'),
+  check: document.getElementById('check'),
+  roomPreview: document.getElementById('room-preview'),
 };
 
 const socket = io();
@@ -137,6 +139,7 @@ function applyResponse(response, { save = true } = {}) {
   if (response.room) applyRoom(response.room);
   if (save) saveSession();
   showEntryError('');
+  elements.roomPreview.textContent = '';
   return true;
 }
 
@@ -165,6 +168,7 @@ function resetToLanding() {
   state.playerToken = null;
   clearSession();
   showEntryError('');
+  elements.roomPreview.textContent = '';
   showView('landing');
 }
 
@@ -549,6 +553,43 @@ async function joinRoom() {
   if (applyResponse(response)) toast('Joined the room.');
 }
 
+async function checkRoom() {
+  const code = elements.code.value.trim().toUpperCase();
+  if (code.length !== 6) {
+    showEntryError('Room codes are six characters.');
+    elements.code.focus();
+    return;
+  }
+  showEntryError('');
+  elements.roomPreview.textContent = 'Checking room...';
+  elements.check.disabled = true;
+  try {
+    const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`);
+    if (response.status === 404) {
+      elements.roomPreview.textContent = '';
+      showEntryError('Room not found. Check the code and try again.');
+      return;
+    }
+    if (!response.ok) throw new Error('Room preview unavailable');
+    const room = await response.json();
+    if (room.status !== 'lobby') {
+      elements.roomPreview.textContent = `Room ${room.code} is not accepting players.`;
+      return;
+    }
+    if (room.seatsAvailable === 0) {
+      elements.roomPreview.textContent = `Room ${room.code} is full. The host can start the game.`;
+      return;
+    }
+    elements.roomPreview.textContent =
+      `Room ${room.code} has ${room.seatsAvailable} open seat${room.seatsAvailable === 1 ? '' : 's'}.`;
+  } catch {
+    elements.roomPreview.textContent = '';
+    showEntryError('Could not check the room. Try again.');
+  } finally {
+    elements.check.disabled = false;
+  }
+}
+
 async function leaveRoom() {
   await request('room:leave');
   resetToLanding();
@@ -569,6 +610,7 @@ function copyCode() {
 }
 
 elements.create.addEventListener('click', createRoom);
+elements.check.addEventListener('click', checkRoom);
 elements.join.addEventListener('click', joinRoom);
 elements.start.addEventListener('click', async () => {
   const response = await perform('room:start');
@@ -592,6 +634,7 @@ elements.code.addEventListener('input', () => {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 6);
+  elements.roomPreview.textContent = '';
 });
 elements.code.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom();

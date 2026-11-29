@@ -15,13 +15,21 @@ function createServer(options = {}) {
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
-  app.use(express.static(path.join(__dirname, 'public')));
   app.get('/api/board', (_request, response) => {
     response.json(BOARD);
+  });
+  app.get('/api/rooms/:code', (request, response) => {
+    const room = rooms.getRoom(request.params.code);
+    if (!room) {
+      response.status(404).json({ error: 'Room not found' });
+      return;
+    }
+    response.json(rooms.previewRoom(room));
   });
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok', rooms: rooms.count() });
   });
+  app.use(express.static(path.join(__dirname, 'public')));
 
   const cleanupTimer = setInterval(() => rooms.cleanup(), 60_000);
   cleanupTimer.unref();

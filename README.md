@@ -9,7 +9,9 @@ sync.
 
 - **Unique room codes** — six characters, generated server-side and checked for
   collisions.
-- **Exactly four seats** — red, green, yellow and blue are assigned in join order.
+- **Exactly four seats** - red, green, yellow and blue are assigned in join order.
+- **Room preview** - check a six-character code and see how many seats are open
+  before joining.
 - **Host-controlled start** — the host can start only when all four seats are
   filled and connected.
 - **Server-authoritative rules** — a six releases a token from base, captures send
@@ -87,8 +89,17 @@ npm test
 
 The suite covers the rules (base exit, captures, safe squares, exact home, extra
 turns, three-six forfeit, win), room lifecycle (seat colors, capacity, host
-transfer, reconnect, cleanup), and an end-to-end Socket.IO game with four real
+transfer, reconnect, cleanup), the room preview endpoint (open seats, 404 and
+private-field exclusion) and an end-to-end Socket.IO game with four real
 clients.
+
+## HTTP endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/board` | Board geometry and token paths. |
+| `GET` | `/api/rooms/:code` | Preview a room's status, players and open seats without joining. The code is case-insensitive. |
+| `GET` | `/health` | Liveness and active room count. |
 
 ## Socket events
 

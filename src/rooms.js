@@ -211,6 +211,16 @@ function createRoomManager(options = {}) {
     return rooms.get(normalizeCode(code)) || null;
   }
 
+  function roomFlags(room) {
+    return {
+      seatsAvailable: Math.max(0, MAX_PLAYERS - room.players.length),
+      canStart:
+        room.status === 'lobby' &&
+        room.players.length === MAX_PLAYERS &&
+        room.players.every((player) => player.connected),
+    };
+  }
+
   function publicRoom(room) {
     if (!room) return null;
     return {
@@ -218,6 +228,7 @@ function createRoomManager(options = {}) {
       hostId: room.hostId,
       status: room.status,
       maxPlayers: MAX_PLAYERS,
+      ...roomFlags(room),
       createdAt: room.createdAt,
       players: room.players.map((player) => ({
         id: player.id,
@@ -227,6 +238,22 @@ function createRoomManager(options = {}) {
         isHost: player.id === room.hostId,
       })),
       game: room.game ? publicGame(room.game) : null,
+    };
+  }
+
+  function previewRoom(room) {
+    if (!room) return null;
+    return {
+      code: room.code,
+      status: room.status,
+      maxPlayers: MAX_PLAYERS,
+      ...roomFlags(room),
+      players: room.players.map((player) => ({
+        name: player.name,
+        color: player.color,
+        connected: player.connected,
+        isHost: player.id === room.hostId,
+      })),
     };
   }
 
@@ -254,6 +281,7 @@ function createRoomManager(options = {}) {
     joinRoom,
     leave,
     move,
+    previewRoom,
     publicRoom,
     rematch,
     resumeRoom,
