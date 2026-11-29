@@ -53,6 +53,48 @@ test('a fifth player and duplicate names are rejected', () => {
   assert.throws(() => manager.joinRoom(other.room.code, 'Host', 's7'), /already taken/);
 });
 
+test('public room state reports open seats and start readiness', () => {
+  const manager = makeManager();
+  const { room } = manager.createRoom('Red', 's1');
+  assert.equal(manager.publicRoom(room).seatsAvailable, 3);
+  assert.equal(manager.publicRoom(room).canStart, false);
+
+  manager.joinRoom(room.code, 'Green', 's2');
+  manager.joinRoom(room.code, 'Yellow', 's3');
+  manager.joinRoom(room.code, 'Blue', 's4');
+  assert.equal(manager.publicRoom(room).seatsAvailable, 0);
+  assert.equal(manager.publicRoom(room).canStart, true);
+
+  manager.disconnect(room.code, room.players[1].id);
+  assert.equal(manager.publicRoom(room).canStart, false);
+});
+
+test('room preview exposes public details but no private seat data', () => {
+  const manager = makeManager();
+  const { room } = fillRoom(manager);
+  const preview = manager.previewRoom(room);
+  assert.equal(preview.code, 'ABC123');
+  assert.equal(preview.status, 'lobby');
+  assert.equal(preview.maxPlayers, 4);
+  assert.equal(preview.seatsAvailable, 0);
+  assert.equal(preview.canStart, true);
+  assert.equal(preview.players.length, 4);
+  assert.deepEqual(
+    preview.players.map((player) => player.color),
+    ['red', 'green', 'yellow', 'blue'],
+  );
+  assert.equal(preview.players[0].name, 'Red');
+  assert.equal(preview.players[0].isHost, true);
+  assert.equal(preview.players[0].connected, true);
+  for (const player of preview.players) {
+    assert.equal('id' in player, false);
+    assert.equal('token' in player, false);
+    assert.equal('socketId' in player, false);
+  }
+  assert.equal('game' in preview, false);
+  assert.equal('hostId' in preview, false);
+});
+
 test('only the host can start, and all four seats must be connected', () => {
   const manager = makeManager();
   const { room, green } = fillRoom(manager);
