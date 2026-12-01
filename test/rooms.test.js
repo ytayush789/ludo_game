@@ -143,3 +143,12 @@ test('abandoned rooms are cleaned up after the grace period', () => {
   assert.equal(manager.cleanup(), 1);
   assert.equal(manager.count(), 0);
 });
+
+test('host can kick a seated lobby player and non-hosts are rejected', () => {
+  const manager = makeManager();
+  const { room, host, green } = fillRoom(manager);
+  assert.throws(() => manager.kickPlayer(room.code, green.id, host.id), /Only the host/);
+  const { removed } = manager.kickPlayer(room.code, host.id, green.id);
+  assert.equal(removed.id, green.id);
+  assert.equal(room.players.length, 3);
+});
