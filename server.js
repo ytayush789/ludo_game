@@ -134,6 +134,17 @@ function createServer(options = {}) {
       });
     });
 
+    socket.on('room:kick', (payload, ack) => {
+      guard(ack, () => {
+        const code = socket.data.code;
+        const playerId = socket.data.playerId;
+        if (!code || !playerId) throw new LudoError('Join a room first');
+        const { removed } = rooms.kickPlayer(code, playerId, payload && payload.targetPlayerId);
+        broadcast(code);
+        reply(ack, { ok: true, removedPlayerId: removed.id, room: roomState(code) });
+      });
+    });
+
     socket.on('game:roll', (_payload, ack) => {
       guard(ack, () => {
         const code = socket.data.code;
