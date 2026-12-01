@@ -173,6 +173,7 @@ function createRoomManager(options = {}) {
     const room = requireRoom(code);
     if (room.hostId !== hostId) throw new LudoError('Only the host can remove players');
     if (room.status !== 'lobby') throw new LudoError('Cannot remove players after game start');
+    if (targetPlayerId === room.hostId) throw new LudoError('The host cannot remove themselves');
     const index = room.players.findIndex((player) => player.id === targetPlayerId);
     if (index === -1) throw new LudoError('Player not found in room');
     const [removed] = room.players.splice(index, 1);
